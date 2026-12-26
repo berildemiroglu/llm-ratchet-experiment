@@ -75,8 +75,13 @@ def main(path, nboot=2000, seed=20261226):
         tests.append(p_one("FI_d", +1)); labels.append((model, "H2"))
         tests.append(p_one("H3a", +1)); labels.append((model, "H3a"))
         bs = np.array([b["H3b"] for b in boots]); tests.append(min(1, 2 * min(np.mean(bs <= 0), np.mean(bs >= 0)) + 2 / (nboot + 1))); labels.append((model, "H3b"))
-    print("\nBenjamini-Hochberg over tests listed so far (H4 added separately; the registered family has 16 tests)")
+    h4 = sys.argv[3] if len(sys.argv) > 3 else None
+    if h4:   # H4 results from h4_reg.py (two-sided p for beta_R = 0, per model)
+        H4 = json.load(open(h4))
+        for model in models:
+            tests.append(H4[model]["p"]); labels.append((model, "H4"))
+    print("\nBenjamini-Hochberg over the tests listed (the registered family has 16 tests" + ("" if h4 else "; H4 not yet included") + ")")
     rej = bh(tests + [1.0] * (16 - len(tests)))[:len(tests)]
     for (m, l), p, r in zip(labels, tests, rej): print(f"{m:12s} {l:10s} p={p:.4f} {'reject' if r else 'no'}")
 if __name__ == "__main__":
-    main(sys.argv[1], nboot=int(sys.argv[2]) if len(sys.argv) > 2 else 2000)
+    main(sys.argv[1], nboot=int(sys.argv[2]) if len(sys.argv) > 2 else 2000)   # usage: analysis.py sessions.jsonl [nboot] [h4_result.json]
