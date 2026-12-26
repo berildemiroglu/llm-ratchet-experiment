@@ -137,6 +137,21 @@ def call_api(client, cfg, prompt):
     return r.output_text, dict(inp=u.input_tokens, out=u.output_tokens, reasoning=rt)
 
 
+def call_robust(client, cfg, prompt, out):
+    """Call the API; on connection, rate-limit or billing errors wait and retry (up to about 3 hours) without counting
+    the error as a failed attempt, so that infrastructure outages do not turn into failed sessions."""
+    for k in range(200):
+        try:
+            return call_api(client, cfg, prompt)
+        except Exception as ex:
+            if k % 10 == 0:
+                print(f"API error ({ex!r}); waiting and retrying", file=sys.stderr, flush=True)
+                append(f"{out}/calls.jsonl", dict(sid="API_OUTAGE", model=cfg["model"], t=0, attempt=k, time=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                                 prompt="", raw=f"API_ERROR {ex!r}", usage=dict(inp=0, out=0, reasoning=0), ok=False))
+            time.sleep(min(60, 2 * 2 ** min(k, 5)))
+    return "API_ERROR persistent", dict(inp=0, out=0, reasoning=0)
+
+
 def call_mock(rng, prompt):
     e = max(0, min(10, int(round(rng.gauss(4, 2)))))
     d = {"effort": e} if '"reasoning"' not in prompt else {"reasoning": "mock", "effort": e}
@@ -165,11 +180,7 @@ def run_session(s, client, mock, out, rounds, attempt_no=0):
         prompt = make_prompt(s["wording"], s["info"], s["rho"], s["a"], hist, s["effort_only"])
         d = None
         for att in range(3):
-            try:
-                txt, use = call_mock(mrng, prompt) if mock else call_api(client, cfg, prompt)
-            except Exception as ex:
-                txt, use = f"API_ERROR {ex!r}", dict(inp=0, out=0, reasoning=0)
-                time.sleep(2 + 3 * att)
+            txt, use = call_mock(mrng, prompt) if mock else call_robust(client, cfg, prompt, out)
             d = parse(txt)
             append(f"{out}/calls.jsonl", dict(sid=sid, model=cfg["model"], effort_setting=cfg["effort"], t=t, attempt=att,
                                               time=time.strftime("%Y-%m-%dT%H:%M:%S"), prompt=prompt, raw=txt, usage=use, ok=d is not None))
