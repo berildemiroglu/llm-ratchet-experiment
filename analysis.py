@@ -4,12 +4,20 @@ Primary window: all 20 rounds; sessions that failed are excluded from the primar
 Unit of analysis: session mean effort. Cell means average sessions; marginal contrasts are equally weighted over cells.
 Standard errors come from a session-level bootstrap (B = 2000). One-sided p-values for H1, H2, H3a; two-sided for H3b.
 Benjamini-Hochberg at q = 0.05 over the family of 16 (H4 entries are filled in by analysis_h4.py)."""
-import json, sys, collections, numpy as np
+import json, sys, re, collections, numpy as np
 bench = json.load(open("benchmark_by_a.json"))
 RH = [0.25, 0.5, 0.75, 1.0]
 def load(path):
     S = [json.loads(l) for l in open(path)]
-    ok = [s for s in S if "failed_round" not in s and len(s["hist"]) == 20 and not s["sid"].startswith("TEST-")]
+    ok, seen, dup = [], set(), 0
+    for s in S:                       # one complete session per cell-repetition: the first in file order (deviation 4)
+        if "failed_round" in s or len(s["hist"]) != 20 or s["sid"].startswith("TEST-"):
+            continue
+        key = re.sub(r"-rerun\d+", "", s["sid"].split("-repl")[0])      # cell-repetition identifier
+        if key in seen:
+            dup += 1; continue
+        seen.add(key); ok.append(s)
+    print(f"duplicate complete records dropped (kept the first per cell-repetition): {dup}")
     return S, ok
 def sess_mean(s, rounds=range(20)):
     return float(np.mean([s["hist"][t]["e"] for t in rounds]))

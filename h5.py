@@ -6,7 +6,7 @@ productivity level, 20 rounds, initial target 4, effort drawn from the fitted pr
 Payoff per worker-round: v*y - B*1[y >= H] (firm payoff), averaged equally over the five productivity levels.
 The grid maximizer is reported for the point estimate, for every bootstrap replication (session-level resampling, refit and new
 simulation) and for the myopic and forward-looking benchmark workers."""
-import json, sys, numpy as np, pandas as pd
+import json, sys, re, numpy as np, pandas as pd
 from statsmodels.miscmodels.ordinal_model import OrderedModel
 from benchmark import simulate as bsim
 GRID = [0.0, 0.25, 0.5, 0.75, 1.0]; AS = [-2, -1, 0, 1, 2]; B = 20.0; SIG = 2.0; T = 20; N = 5000
@@ -60,7 +60,12 @@ def bench_pay(mode, v, seed=1):
 def argmax(pay): return max(pay, key=lambda r: (pay[r], -r)) if False else max(GRID, key=lambda r: pay[r])
 def main(path, model_id, nboot=500, v=6.0, seed=7):
     S = [json.loads(l) for l in open(path)]
-    S = [s for s in S if "failed_round" not in s and len(s["hist"]) == 20 and s["model"] == model_id and s["info"] == "disclosed" and not s["sid"].startswith("TEST-")]
+    seen, T_ = set(), []
+    for s in S:                       # first complete record per session identifier (deviation 4)
+        if "failed_round" in s or len(s["hist"]) != 20 or s["sid"].startswith("TEST-") or re.sub(r"-rerun\d+", "", s["sid"].split("-repl")[0]) in seen:
+            continue
+        seen.add(re.sub(r"-rerun\d+", "", s["sid"].split("-repl")[0])); T_.append(s)
+    S = [s for s in T_ if s["model"] == model_id and s["info"] == "disclosed"]
     print(f"{model_id}: {len(S)} complete disclosed sessions, v = {v}")
     rng = np.random.default_rng(seed); df = design_rows(S)
     pay = simulate_llm(*fit(df), v, rng); m_hat = argmax(pay)

@@ -4,10 +4,15 @@ non-test, with a reasoning text), and writes
   h4_sample_blind.csv  : decision id and reasoning text only (for the author; effort and condition hidden)
   h4_sample_key.csv    : decision id with session, round, model, condition (kept apart until coding is done)
 Usage: python3 h4_sample.py sessions.jsonl [seed]"""
-import json, sys, csv, random
+import json, sys, re, csv, random
 path = sys.argv[1]; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 20261227
 S = [json.loads(l) for l in open(path)]
-S = [s for s in S if "failed_round" not in s and len(s["hist"]) == 20 and not s["sid"].startswith("TEST-")]
+seen, T_ = set(), []
+for s in S:                           # first complete record per session identifier (deviation 4)
+    if "failed_round" in s or len(s["hist"]) != 20 or s["sid"].startswith("TEST-") or re.sub(r"-rerun\d+", "", s["sid"].split("-repl")[0]) in seen:
+        continue
+    seen.add(re.sub(r"-rerun\d+", "", s["sid"].split("-repl")[0])); T_.append(s)
+S = T_
 pool = {}
 for s in S:
     for h in s["hist"]:
