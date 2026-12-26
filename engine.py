@@ -191,11 +191,14 @@ def run_session(s, client, mock, out, rounds, attempt_no=0):
     return dict(s, sid=sid, seed=seed, hist=hist, errors=errs, repl=attempt_no)
 
 
-def run_one(s, client, mock, out, rounds):
-    res = run_session(s, client, mock, out, rounds)
+def run_one(s, client, mock, out, rounds, prior):
+    """Run one session. `prior` is the number of earlier attempts of this cell-repetition that ended in failure
+    (for example because the API refused calls); each rerun gets its own session identifier and seed."""
+    base = dict(s, sid=s["sid"] + (f"-rerun{prior}" if prior else ""))
+    res = run_session(base, client, mock, out, rounds)
     if "failed_round" in res:
         append(f"{out}/sessions.jsonl", res)
-        res2 = run_session(s, client, mock, out, rounds, attempt_no=1)   # one replacement, new seed
+        res2 = run_session(base, client, mock, out, rounds, attempt_no=1)   # one replacement, new seed
         append(f"{out}/sessions.jsonl", res2)
         return res2
     append(f"{out}/sessions.jsonl", res)
@@ -209,14 +212,19 @@ def run(args):
     if args.test:
         # engine test: 2 sessions per model x information x wording, rho 0.5, a 0, 3 rounds; not part of the analysis
         sess = [dict(s, sid="TEST-" + s["sid"]) for s in design("main") if s["rho"] == 0.5 and s["a"] == 0 and s["rep"] < 2]
-    done = set()
+    done, fails = set(), {}
     p = f"{args.out}/sessions.jsonl"
     if os.path.exists(p):
         for l in open(p):
             j = json.loads(l)
-            if "failed_round" not in j or j.get("repl", 0) == 1:
-                done.add(j["sid"].split("-repl")[0])
+            base = re.sub(r"-rerun\d+", "", j["sid"].split("-repl")[0])
+            if "failed_round" not in j:
+                done.add(base)          # a complete session exists for this cell-repetition
+            else:
+                fails[base] = fails.get(base, 0) + 1
     todo = [s for s in sess if s["sid"] not in done]
+    for s in todo:
+        s["prior"] = (fails.get(s["sid"], 0) + 1) // 2   # number of earlier failed pairs (original plus replacement)
     random.Random(20261226).shuffle(todo)          # randomized execution order
     rounds = 3 if args.test else T
     client = None
@@ -226,7 +234,7 @@ def run(args):
     print(f"{len(todo)} sessions to run ({len(sess)-len(todo)} already done), workers={args.workers}", flush=True)
     n = 0
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        futs = [ex.submit(run_one, s, client, args.mock, args.out, rounds) for s in todo]
+        futs = [ex.submit(run_one, s, client, args.mock, args.out, rounds, s.get("prior", 0)) for s in todo]
         for f in as_completed(futs):
             r = f.result()
             n += 1
