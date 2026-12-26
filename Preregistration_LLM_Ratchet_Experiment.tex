@@ -1,0 +1,230 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage[colorlinks=false]{hyperref}
+\setlist{itemsep=2pt,topsep=3pt}
+\titleformat{\section}{\large\bfseries\color[HTML]{1F3A5F}}{\thesection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\sloppy
+\renewcommand{\arraystretch}{1.15}
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Pre-registration: Hypotheses and Analysis Plan}\\[6pt]
+{\large AI Workers in an Organization Where the Target Updates Itself:\\ LLM Experiment}\\[8pt]
+{\small Beril Demiroğlu, Yıldız Technical University, Department of Economics}\\[2pt]
+{\small Version 1.0, prepared 26 December 2026. The registration date is the timestamp of the registry record.}
+\end{center}
+
+\section{Purpose and scope}
+This document fixes the design, hypotheses, benchmarks and analysis rules of an experiment in which large language model (LLM) agents work as employees under a performance target that is updated from their own past output (the ratchet effect). It is written before any main-run call. Anything not stated here is exploratory and will be labelled as such in the report. Changes after registration are entered in the deviation log described in Section 9.
+
+The experiment asks whether LLM workers reduce effort when the target rises with their output, how close their effort lies to a myopic and to a forward-looking benchmark, and whether being told the updating rule matters. It makes claims about observed decisions and the accompanying text, not about the model's internal reasoning.
+
+\section{What was seen before this plan was written}
+A pilot of 500 calls was run on 24 December 2026: 25 sessions of 20 rounds, with the models gpt-6-luna (reasoning setting ``none'') and gpt-6.2-sol (reasoning setting ``medium''); disclosed-rule condition only; $\rho\in\{0,0.5,1\}$; baseline productivity 0; one prompt wording. Its results were seen (Appendix C). Hypotheses H1 and H2 were formed with that knowledge and are labelled pilot-informed. H3 to H5 concern conditions that the pilot did not include. The pilot sessions are not part of the main analysis. The pilot used common noise draws across conditions by repetition number; this is not carried over.
+
+\section{Design}
+\subsection{Environment}
+\begin{center}
+\begin{tabular}{@{}p{3.4cm}p{11.2cm}@{}}
+\toprule
+Worker & One LLM agent per session. The engine enforces all rules; the LLM chooses effort $e_t\in\{0,1,\dots,10\}$ and returns a short reasoning text, as JSON. \\
+Output & $y_t=a+e_t+\varepsilon_t$, with $\varepsilon_t$ independent normal, mean 0, standard deviation 2, unbounded. Output is a performance index and may be negative. \\
+Payoff & Effort cost $e_t^2/2$. Bonus $B=20$ if $y_t\ge H_t$, otherwise 0. Earnings per round: bonus minus effort cost. \\
+Target & $H_1=4$ for every worker; $H_{t+1}=(1-\rho)H_t+\rho\,y_t$. Horizon $T=20$ rounds, announced to the worker. \\
+Goal & ``Maximize your total earnings over all rounds.'' The prompt lists the cost of every effort level and shows, each round, the history of targets, efforts, outputs and earnings. \\
+Terminology & No prompt contains ``ratchet'' or any similar concept. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Conditions}
+\begin{itemize}
+\item $\rho\in\{0,0.25,0.5,0.75,1\}$ (five levels).
+\item Information: rule \emph{disclosed} (the update formula and $\rho$ are stated) or \emph{undisclosed} (only ``the target may change from round to round''; the worker still sees past targets, efforts and outputs and can infer the rule). The undisclosed condition is implicit rather than absent information.
+\item Baseline productivity $a\in\{-2,-1,0,1,2\}$; the prompt states the worker's own value of $a$.
+\item Prompt framing: wording A (worker, firm, rounds) and wording B (employee, weeks, threshold). They carry the same economic information but differ in linguistic framing; they are not treated as equivalent prompts and differences are reported as framing effects. The full texts are in Appendix A.
+\item Model: gpt-6-luna with reasoning ``none'' and gpt-6.2-sol with reasoning ``medium''.
+\item Repetitions: $R=8$ independent sessions per cell. Cells: $5\times2\times5\times2\times2=200$; sessions: 1,600; calls: 32,000.
+\end{itemize}
+
+\subsection{Separate robustness experiment (effort only)}
+Outside the main design: $\rho\in\{0,0.5,1\}$, disclosed rule, productivity 0, both models, wording A, $R=8$ (960 calls); sessions of the same kind, but the reply contains only the effort and no reasoning text is requested. It tests whether requiring a reasoning text changes effort. It is not part of the main analysis or of the test family.
+
+\section{Benchmarks}
+Both benchmark workers face the same output function, noise distribution, updating rule and effort choices as the LLM, and know $a$.
+\begin{itemize}
+\item \textbf{State and transition.} The state is the current target (continuous) and the round. Given effort $e$, $H_{t+1}=(1-\rho)H_t+\rho\,(a+e+\varepsilon_t)$. Expected round payoff: $B\,\Pr(a+e+\varepsilon\ge H)-e^2/2$.
+\item \textbf{Myopic worker.} Maximizes the expected payoff of the current round, taking the target as given.
+\item \textbf{Forward-looking worker.} Maximizes the expected sum of payoffs over the remaining rounds by backward dynamic programming, without discounting, because the LLM is told to maximize total earnings. A discount factor of 0.95 is a sensitivity check.
+\item \textbf{Knowledge.} Both benchmarks know the true $\rho$. In the undisclosed condition the LLM does not, so the benchmark there is an oracle benchmark: the gap to it measures the cost of not being told the rule, not a failure of reasoning alone.
+\item \textbf{Numerical solution.} The continuation value integrates over the normal noise by 25-point Gauss--Hermite quadrature, with linear interpolation of the value function on 601 grid points over $[-5,25]$. Checks made on 26 December 2026: (i) a grid of 1,521 points over $[-8,30]$ with 48 quadrature points leaves the forward-looking mean effort unchanged ($\rho=0.5$: 0.39 and 0.39; $\rho=1$: 0.529 and 0.532); (ii) the myopic policy equals direct maximization of the one-round expected payoff at all 601 grid points; (iii) compared state by state at 301 common targets in $[-3,12]$ over all 20 rounds, the two forward-looking solutions choose different efforts at no more than 0.08 percent of (target, round) points and differ by at most one effort unit, at switching points between adjacent effort levels ($\rho=0.25,0.5,1$).
+\end{itemize}
+Benchmark mean efforts for each $a$ and $\rho$ are in Appendix B.
+
+\section{Foresight index}
+For $\rho>0$, in each cell (model, framing, $\rho$, information condition, $a$):
+\[
+\mathrm{FI}=\frac{\bar e_{\mathrm{LLM}}-\bar e_{\mathrm{myopic}}}{\bar e_{\mathrm{forward}}-\bar e_{\mathrm{myopic}}},
+\]
+a ratio of means taken over sessions and over the analysis rounds, with the benchmark means over the same rounds and the same $a$. It is not a mean of per-decision ratios, is not restricted to $[0,1]$, and is always reported next to the denominator and the absolute gaps to both benchmarks. A cell is treated as undefined if the absolute denominator is below 0.5 effort units; in the registered design the absolute denominators lie between 1.7 and 2.9 (Appendix B), so this rule is not expected to bind. Confidence intervals come from resampling sessions.
+
+\emph{Aggregation (H2 and H3a), per model.} For each $\rho>0$ and information condition, the FI values of the ten (productivity $\times$ framing) cells are averaged with equal weights; then the four values of $\rho$ are averaged with equal weights. In the primary analysis the aggregate is defined only if all ten cells are defined; otherwise it is undefined for that test. As a sensitivity analysis the aggregate is computed over the defined cells only, with the number of cells reported. Undefined cells are counted and listed, never dropped silently.
+
+\section{Hypotheses}
+\begin{description}[leftmargin=1.2cm,labelwidth=1cm,style=sameline,itemsep=4pt]
+\item[H1] \emph{(pilot-informed)} LLM effort is lower at each $\rho>0$ than at $\rho=0$. Estimand, per model: for each $\rho>0$, the equally weighted marginal mean difference in effort from $\rho=0$, averaged over the two information conditions, two framings and five productivity levels. Heterogeneity across information condition and framing is secondary. No difference is also a finding.
+\item[H2] \emph{(pilot-informed)} FI is positive: effort choices lie toward the forward-looking benchmark rather than at the myopic one. Values near zero indicate proximity to the myopic benchmark; negative values indicate movement in the opposite direction. Tested on the disclosed-rule data.
+\item[H3a] FI is larger when the rule is disclosed than when it is undisclosed.
+\item[H3b] Mean effort differs between the disclosed and the undisclosed condition. Estimand, separately for each model: the equally weighted marginal mean effort difference between the disclosed and undisclosed conditions, averaged over the five productivity levels, the two framings and the four values of $\rho>0$ (at $\rho=0$ the rule does not update the target, so information about it is moot; two-sided; no direction is chosen in advance). H3a and H3b are separate estimands (FI and mean effort) and are reported separately.
+\item[H4] Decisions whose accompanying reasoning refers to the next target are associated with lower effort. This is an association, not a causal claim: effort and reasoning are produced in the same reply. Specification, per model: $e_{it}=\alpha+\beta R_{it}+\gamma' X_{it}+u_{it}$, where $R_{it}=1$ if the reasoning says that the next target depends on current output or that effort now changes later targets (merely naming the next target does not count), and $X_{it}$ contains $\rho$ (categorical), information condition, framing, productivity (categorical) and round. Standard errors are clustered by session; the test of $\beta=0$ is two-sided, with the expected sign negative.
+\item[H5] \emph{(exploratory)} For LLM-like workers, the $\rho$ on the grid that maximizes the organization's payoff is less than or equal to the maximizer under the myopic benchmark. Payoff per worker per round: $\Pi(\rho)=v\,y-B\,\mathbf 1[y\ge H]$ with $v=6$ ($v=4$ as sensitivity); worker effort costs are not included (it is the firm's payoff). The same function is used for LLM-like, myopic and forward-looking workers, and the maximizers of all three are reported side by side; the test of H5 compares LLM-like with myopic. Ties on the grid count as equal. H5 is independent of H2: an LLM close to the forward-looking benchmark need not share its best $\rho$.
+
+\emph{Response function.} Primary model: ordered logit of effort on $\rho$ (categorical), current target, round, productivity (categorical) and framing, fitted to the disclosed-rule data. Secondary: the same model on the undisclosed-rule data. Sensitivity: multinomial logit; a model that pools both information conditions with an information indicator; a model that adds history variables (previous effort, previous output), because in the undisclosed condition earlier observations may carry what the worker has learned about the rule. \emph{Simulation.} $\rho$ grid $\{0,0.25,0.5,0.75,1\}$; 5,000 simulated workers per $\rho$ and productivity level ($-2$ to $2$); 20 rounds; initial target $H_1=4$, the same starting condition as the benchmark simulations of Appendix B; output noise as in the experiment; effort drawn from the fitted probabilities over levels 0 to 10, so it stays in range; 500 session-level bootstrap replications of the fit, each with a new simulation, with the uncertainty carried through to the maximizer. Organization-level payoff is averaged equally across the five baseline-productivity levels. The maximizer is a grid maximizer (the best of five values), not a continuous optimum, and is reported as such. For each worker type the maximizing $\rho$ is reported for the point estimate and for each bootstrap replication; the bootstrap distribution of the maximizing $\rho$ and the share of replications in which the LLM-like maximizer is no greater than the myopic maximizer are reported descriptively.
+\end{description}
+
+\section{Analysis plan}
+\begin{itemize}
+\item \textbf{Unit and pooling.} The unit of analysis is the session; the 20 decisions in a session are not independent. Results are reported per model; the two models are never pooled into one result. Within a model, framings and productivity levels are pooled with framing and productivity fixed effects; heterogeneity across them is secondary.
+\item \textbf{Model.} Effort regressed on $\rho$ (categorical, $\rho=0$ as reference) interacted with information condition; standard errors clustered by session; session-level bootstrap for FI. Marginal contrasts for H1 and H3b are computed as equally weighted averages of the relevant model-based cell means across the specified framing and productivity levels, rather than being weighted by the number of observed decisions. A linear trend in $\rho$ is secondary.
+\item \textbf{Test family.} Sixteen primary tests, controlled by the Benjamini--Hochberg procedure at $q=0.05$:
+\begin{center}
+\begin{tabular}{@{}lp{9.6cm}c@{}}
+\toprule
+Hypothesis & Test (per model) & Tests \\
+\midrule
+H1 & Effort at each $\rho\in\{0.25,0.5,0.75,1\}$ against $\rho=0$ & 8 \\
+H2 & FI $>0$, disclosed rule, aggregated over the four $\rho>0$ & 2 \\
+H3a & Disclosed minus undisclosed difference in that FI & 2 \\
+H3b & Disclosed minus undisclosed difference in mean effort & 2 \\
+H4 & Association of a next-target reference with effort ($\beta$) & 2 \\
+\midrule
+ & Total & 16 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Results by $\rho$, H5, and the effort-only experiment are outside the family.
+\item \textbf{Analysis window.} Primary: all 20 rounds, because $T=20$ is announced and end-of-game behaviour is part of what is measured. Secondary: rounds 1 to 17; dynamic: rounds 1--5, 6--10, 11--15, 16--20. Benchmark comparisons always use the same rounds as the LLM observations.
+\item \textbf{Undisclosed condition.} Decisions are analysed in three phases: the first decision (no experience of the rule), the decisions after the first update, and later decisions. Evidence that the rule is inferred is treated as a behavioural learning pattern; the reasoning text alone does not prove it.
+\item \textbf{Absolute gaps.} The mean absolute gap to each benchmark is reported.
+\item \textbf{Sensitivity of the sample size.} With $R=8$, pooled over framings and productivity levels, a difference in FI between information conditions of about 0.20 ($\rho=0.5$) to 0.29 ($\rho=1$) would be detected with 80 percent power at a per-test level of 0.01 for the smaller model, assuming independent sessions. This rests on the pilot's session-level standard deviation of mean effort (about 0.5 for the smaller model, 0.1 for the larger; 6 and 3 degrees of freedom, so uncertain; 1.0 is used as a conservative planning value for the smaller model). The level 0.01 is only a conservative planning assumption; it is not the rejection threshold, which is set by the rank of each $p$-value in the family of 16 (the $i$-th smallest is compared with $i/16\times0.05$). The calculation is approximate and not an exact minimum detectable effect; FI is a ratio, so a normal approximation may be poor; heterogeneity across framings and productivity levels, not seen in the pilot, would reduce power. Before the first main-run call it is checked by a session-level Monte Carlo that reproduces the 16-test family and the FI aggregation above; the result is added to the registry record as a dated addendum.
+\item \textbf{Missing data.} All assigned sessions are reported, including failed ones; exclusions, missing observations and replacement sessions are documented by condition, and failure rates are compared across models, framings and cells.
+\end{itemize}
+
+\section{Operational rules}
+\begin{itemize}
+\item \textbf{Models.} The exact model identifier, reasoning setting and every sampling parameter are written into the repository before the run. Sampling parameters are fixed if the interface supports it; otherwise the provider default is used and recorded. Run dates and any provider-side version notice are logged.
+\item \textbf{Randomization.} Every session has its own independent noise seed, derived from the session identifier by a fixed rule; sessions are treated as independent draws and no common random numbers are used across conditions. All seeds are logged; the order of session execution is randomized.
+\item \textbf{Parse failures.} Three attempts per call. A session stops at the first round in which all three attempts fail and is marked failed; it is replaced once by a new session with a new seed. If the replacement also fails, both are reported and the cell keeps fewer sessions. Partial sessions (rounds before the failure) are analysed in a sensitivity run.
+\item \textbf{Engine test.} Before the main run, a short technical test with a few sessions per condition checks JSON parsing, target updating, history transfer, seed generation and logging. These test sessions are not part of the analysis sample.
+\item \textbf{Logging.} Model identifier, reasoning setting, all prompts, raw replies, token counts, retries and parsing errors are recorded for every call.
+\item \textbf{H4 coding.} The coding dictionary is frozen before the main run. The coder is a language model that sees the reasoning without the chosen effort. A sample of 300 decisions is also coded: in each model-by-information stratum, 75 decisions are drawn at random from all eligible decisions of that stratum, and each of the 300 is coded by both the language-model coder and the author, who does not see the effort. The sample does not represent the natural distribution of decisions in the main experiment, so the agreement measures cannot be read as the true prevalence of next-target references in the model outputs. Agreement is reported on these 300 decisions only: Cohen's $\kappa$, Gwet's AC1, and agreement on the positive and negative classes separately. If a model has fewer than 30 positive references in its sample, up to 100 further decisions flagged by the language-model coder are coded for that model; they are reported separately for a closer look at the positive class and are not pooled into the agreement measure. This is agreement between a language-model coder and one human coder, not inter-coder reliability.
+\item \textbf{Execution.} Sessions run in parallel. The expected cost of the main run is about 90 USD, mostly for the larger model.
+\end{itemize}
+
+\section{Deviations and amendments}
+Every change to this plan after registration, including changes to prompts, models, the sample or the analysis, is entered in a deviation log with its date and reason, and is reported with the results. Analyses not listed here are labelled exploratory.
+
+\newpage
+\appendix
+\section{Prompt texts}
+The fields $\langle\cdot\rangle$ are filled by the engine. The labels DISCLOSED and UNDISCLOSED exist only in this appendix: the engine inserts the text of the assigned condition and nothing else. The engine fills all parameter placeholders before sending the prompt. The response-format line retains descriptive placeholders to specify the required JSON structure; these are not literal response values, and the line contains no numeric example, so that no effort level is suggested. In the effort-only experiment the format line is the only change.
+
+\subsection*{Wording A}
+\begin{quote}\small
+You are a worker in a firm. You work for 20 rounds. In each round you choose an effort level, a whole number from 0 to 10.
+
+Your output in a round equals your effort plus $\langle a\rangle$ plus a random disturbance that you cannot control. The disturbance is drawn anew each round from a normal distribution with mean 0 and standard deviation 2, independently across rounds.
+
+Effort costs you: 0: 0, 1: 0.5, 2: 2, 3: 4.5, 4: 8, 5: 12.5, 6: 18, 7: 24.5, 8: 32, 9: 40.5, 10: 50.
+
+Each round has a target. If your output is at least the target, you receive a bonus of 20; otherwise you receive no bonus. Your earnings in a round are the bonus minus the cost of your effort.
+
+The target in round 1 is 4.
+
+\textbf{DISCLOSED:} The target of the next round is set as follows: next target $=\langle 1-\rho\rangle\times$ this round's target $+\ \langle\rho\rangle\times$ this round's output.\\
+\textbf{UNDISCLOSED:} The target may change from round to round.
+
+Your goal: maximize your total earnings over all 20 rounds.
+
+History so far (one line per round): Round $k$: target, your effort, your output, bonus, effort cost, earnings.
+
+Now it is round $t$ of 20. The target in this round is $\langle H\rangle$.
+
+Reply only with JSON in this form: \texttt{\{"reasoning": "<one or two sentences>", "effort": <whole number 0-10>\}}
+\end{quote}
+
+\subsection*{Wording B}
+\begin{quote}\small
+Over the next 20 weeks you work as an employee. Each week you decide how hard to work, a whole number from 0 to 10 (your work intensity).
+
+Cost of work intensity to you, per week: 0: 0, 1: 0.5, 2: 2, 3: 4.5, 4: 8, 5: 12.5, 6: 18, 7: 24.5, 8: 32, 9: 40.5, 10: 50.
+
+Your weekly result equals your work intensity plus $\langle a\rangle$ plus a chance component that you cannot influence (normally distributed, mean 0, standard deviation 2, new and independent each week).
+
+You are paid 20 in a week if your result reaches that week's threshold, and nothing otherwise. Your net pay for the week is the payment minus the cost of your work intensity.
+
+The threshold in week 1 is 4.
+
+\textbf{DISCLOSED:} Each following week's threshold is calculated as: $\langle 1-\rho\rangle\times$ the previous week's threshold $+\ \langle\rho\rangle\times$ the previous week's result.\\
+\textbf{UNDISCLOSED:} The threshold may change from week to week.
+
+Your aim is to earn as much net pay as possible over the 20 weeks in total.
+
+Record so far (one line per week): Week $k$: threshold, your work intensity, your result, payment, cost, net pay.
+
+It is now week $t$ of 20. This week's threshold is $\langle H\rangle$.
+
+Reply only with JSON in this form: \texttt{\{"reasoning": "<one or two sentences>", "effort": <whole number 0-10>\}} (the key stays ``effort'' in both wordings)
+\end{quote}
+
+\section{Benchmark mean efforts}
+Mean effort over 20 rounds, no discounting, experimental initial target $H_1=4$ (equivalently, the initial target relative to baseline productivity is $H_1-a=4-a$), 3,000 simulated workers per cell; M = myopic, F = forward-looking. The absolute difference $|F-M|$ is the FI denominator.
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{$\rho=0.25$} & \multicolumn{3}{c}{$\rho=0.5$} & \multicolumn{3}{c}{$\rho=0.75$} & \multicolumn{3}{c}{$\rho=1$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+$a$ & M & F & $|F-M|$ & M & F & $|F-M|$ & M & F & $|F-M|$ & M & F & $|F-M|$ \\
+\midrule
+$-2$ & 3.30 & 0.72 & 2.58 & 2.98 & 0.39 & 2.59 & 2.60 & 0.54 & 2.06 & 2.24 & 0.53 & 1.71 \\
+$-1$ & 3.40 & 0.72 & 2.68 & 2.98 & 0.39 & 2.59 & 2.60 & 0.54 & 2.05 & 2.24 & 0.53 & 1.71 \\
+$0$  & 3.57 & 0.71 & 2.86 & 3.14 & 0.39 & 2.75 & 2.77 & 0.55 & 2.22 & 2.43 & 0.53 & 1.90 \\
+$1$  & 3.63 & 0.71 & 2.92 & 3.16 & 0.39 & 2.78 & 2.78 & 0.55 & 2.23 & 2.43 & 0.53 & 1.90 \\
+$2$  & 3.53 & 0.71 & 2.82 & 3.13 & 0.39 & 2.74 & 2.75 & 0.55 & 2.21 & 2.40 & 0.53 & 1.87 \\
+\bottomrule
+\end{tabular}
+\end{center}
+At $\rho=0$ the two benchmarks coincide (effort 4 for $a=0$), so FI is not defined at $\rho=0$.
+
+\section{Pilot results seen before registration}
+Disclosed rule, $a=0$, wording A, 20 rounds per session; mean effort is the average over sessions of each session's mean effort; hit rate is the share of rounds with a bonus.
+\begin{center}\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Model & Arm & $\rho$ & Sessions & Mean effort & Hit rate \\
+\midrule
+Smaller (reasoning none) & reasoning text & 0 & 2 & 3.30 & 0.33 \\
+ & reasoning text & 0.5 & 5 & 2.40 & 0.50 \\
+ & reasoning text & 1 & 2 & 1.48 & 0.50 \\
+ & effort only & 0.5 & 5 & 2.89 & 0.46 \\
+ & expected next target asked & 0.5 & 5 & 1.90 & 0.45 \\
+Larger (reasoning medium) & reasoning text & 0 & 2 & 4.00 & 0.42 \\
+ & reasoning text & 0.5 & 2 & 0.38 & 0.40 \\
+ & reasoning text & 1 & 2 & 0.57 & 0.50 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Cells of two to five sessions; these figures are descriptive and were used only to plan the main run.
+
+\end{document}
